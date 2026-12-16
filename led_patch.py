@@ -245,77 +245,6 @@ PAGE = r'''
     }
 '''
 
-# 2) also sor: gyors kapcsolok
-MAIN = r'''
-    /* LED BE/KI gombok alul */
-    {
-        static const char* names[9] = {"MIND", "RAM", "Videokartya", "SSD", "Alaplap", "Cimezheto 1", "Cimezheto 2", "RGB 1", "RGB 2"};
-        static const int   types[9] = {-1, DEVICE_TYPE_DRAM, DEVICE_TYPE_GPU, DEVICE_TYPE_STORAGE,
-                                        DEVICE_TYPE_MOTHERBOARD, DEVICE_TYPE_MOTHERBOARD, DEVICE_TYPE_MOTHERBOARD,
-                                        DEVICE_TYPE_MOTHERBOARD, DEVICE_TYPE_MOTHERBOARD};
-        static const char* ports[9] = {nullptr, nullptr, nullptr, nullptr, nullptr,
-                                       "Addressable Header 1", "Addressable Header 2", "RGB LED 1", "RGB LED 2"};
-
-        /* a gombhoz tartozo (eszkoz, zona) parok a pillanatnyi hardver alapjan */
-        auto targets = [](int group)
-        {
-            std::vector<std::pair<RGBController*, int>> out;
-            for(RGBController* dev : ResourceManager::get()->GetRGBControllers())
-            {
-                if(dev->GetModeCount() == 0) continue;
-                if(types[group] >= 0 && (int)dev->GetDeviceType() != types[group]) continue;
-                if(!ports[group]) { out.push_back({dev, -1}); continue; }
-                for(unsigned int z = 0; z < dev->GetZoneCount(); z++)
-                    if(dev->GetZoneName(z).find(ports[group]) != std::string::npos
-                       && dev->GetZoneLEDsCount(z) > 0 && LedSwitch::HasPorts(dev))
-                        out.push_back({dev, (int)z});
-            }
-            return out;
-        };
-
-        QGridLayout* row = new QGridLayout();
-        std::vector<QPushButton*> buttons;
-        for(int i = 0; i < 9; i++)
-        {
-            QPushButton* button = new QPushButton(ui->MainButtonsFrame);
-            row->addWidget(button, i / 5, i % 5);
-            buttons.push_back(button);
-        }
-        ui->gridLayout_5->addLayout(row, 1, 0, 1, 7);
-
-        auto refresh = [buttons, targets]()
-        {
-            for(int i = 0; i < 9; i++)
-            {
-                QString label = QString(names[i]);
-                if(i == 2) label = QString::fromUtf8("Vide\xc3\xb3k\xc3\xa1rtya");
-                if(i == 5) label = QString::fromUtf8("C\xc3\xadmezhet\xc5\x91 1");
-                if(i == 6) label = QString::fromUtf8("C\xc3\xadmezhet\xc5\x91 2");
-                auto list = targets(i);
-                bool lit = false;
-                for(const auto& t : list) lit = lit || LedSwitch::IsLit(t.first, t.second);
-                buttons[i]->setEnabled(!list.empty());
-                buttons[i]->setText(label + (lit || list.empty() ? " KI" : " BE"));
-            }
-        };
-        for(int group = 0; group < 9; group++)
-        {
-            connect(buttons[group], &QPushButton::clicked, this, [group, targets, refresh]()
-            {
-                auto list = targets(group);
-                bool lit = false;
-                for(const auto& t : list) lit = lit || LedSwitch::IsLit(t.first, t.second);
-                for(const auto& t : list) LedSwitch::Set(t.first, t.second, !lit);
-                refresh();
-            });
-        }
-        QTimer* timer = new QTimer(this);
-        connect(timer, &QTimer::timeout, this, refresh);
-        timer->start(500);
-        refresh();
-    }
-'''
-
 def patch(path, code, includes):
     s = io.open(path, encoding='utf-8', newline='').read()
     nl = '\r\n' if '\r\n' in s else '\n'
@@ -333,6 +262,5 @@ def patch(path, code, includes):
 
 io.open('qt/LedSwitch.h', 'w', encoding='utf-8', newline='\n').write(HEADER)
 inc = ['<QGridLayout>', '<QPushButton>', '<QTimer>', '<vector>', '"../LedSwitch.h"']
-patch('qt/OpenRGBDialog/OpenRGBDialog.cpp', MAIN, inc)
 patch('qt/OpenRGBDevicePage/OpenRGBDevicePage.cpp', PAGE, inc)
 print('patch ok')
