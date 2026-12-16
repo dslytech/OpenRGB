@@ -6,7 +6,45 @@ HEADER = r'''/* LED BE/KI kapcsolok (sajat modositas) */
 #include <map>
 #include <string>
 #include <vector>
+#include <QAbstractButton>
+#include <QFontMetrics>
+#include <QPainter>
+#include <QPalette>
 #include "RGBController.h"
+
+/* csuszo kapcsolo: zold = vilagit */
+class LedToggle : public QAbstractButton
+{
+public:
+    explicit LedToggle(QWidget* parent) : QAbstractButton(parent)
+    {
+        setCheckable(true);
+        setCursor(Qt::PointingHandCursor);
+        setMinimumHeight(32);
+    }
+
+    QSize sizeHint() const override
+    {
+        return QSize(46 + 10 + fontMetrics().horizontalAdvance(text()) + 8, 32);
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        int top = (height() - 24) / 2;
+        QColor track = isChecked() ? QColor(46, 184, 92) : QColor(120, 120, 120);
+        if(!isEnabled()) track = QColor(90, 90, 90, 110);
+        p.setPen(Qt::NoPen);
+        p.setBrush(track);
+        p.drawRoundedRect(QRectF(1, top, 46, 24), 12, 12);
+        p.setBrush(isEnabled() ? QColor(255, 255, 255) : QColor(170, 170, 170));
+        p.drawEllipse(QRectF(isChecked() ? 25 : 3, top + 2, 20, 20));
+        p.setPen(palette().color(isEnabled() ? QPalette::Active : QPalette::Disabled, QPalette::WindowText));
+        p.drawText(QRect(57, 0, width() - 57, height()), Qt::AlignVCenter | Qt::AlignLeft, text());
+    }
+};
 
 namespace LedSwitch
 {
@@ -202,15 +240,14 @@ PAGE = r'''
     if(device->GetModeCount() > 0)
     {
         QGridLayout* bar = new QGridLayout();
-        std::vector<std::pair<int, QPushButton*>> list;
+        std::vector<std::pair<int, LedToggle*>> list;
         std::vector<int> zones = {-1};
         if(LedSwitch::HasPorts(device) && device->GetZoneCount() > 1)
             for(unsigned int z = 0; z < device->GetZoneCount(); z++) zones.push_back((int)z);
         for(unsigned int i = 0; i < zones.size(); i++)
         {
             int zone = zones[i];
-            QPushButton* button = new QPushButton(this);
-            button->setMinimumHeight(32);
+            LedToggle* button = new LedToggle(this);
             bar->addWidget(button, i / 4, i % 4);
             list.push_back({zone, button});
         }
@@ -222,17 +259,18 @@ PAGE = r'''
             for(const auto& item : list)
             {
                 int zone = item.first;
-                QString name = zone < 0 ? QString("LED") : QString::fromStdString(dev->GetZoneName(zone));
+                QString name = zone < 0 ? QString::fromUtf8("LED vil\xc3\xa1g\xc3\xadt\xc3\xa1s") : QString::fromStdString(dev->GetZoneName(zone));
                 bool usable = zone < 0 || dev->GetZoneLEDsCount(zone) > 0;
                 item.second->setEnabled(usable);
                 item.second->setToolTip(usable ? QString() : QString::fromUtf8("El\xc5\x91" "bb add meg a LED-ek sz\xc3\xa1m\xc3\xa1t (Eszk\xc3\xb6z szerkeszt\xc3\xa9se)"));
-                item.second->setText(name + (LedSwitch::IsLit(dev, zone) ? " KI" : " BE"));
+                item.second->setText(name);
+                item.second->setChecked(usable && LedSwitch::IsLit(dev, zone));
             }
         };
         for(const auto& item : list)
         {
             int zone = item.first;
-            connect(item.second, &QPushButton::clicked, this, [dev, zone, refresh]()
+            connect(item.second, &QAbstractButton::clicked, this, [dev, zone, refresh]()
             {
                 LedSwitch::Set(dev, zone, !LedSwitch::IsLit(dev, zone));
                 refresh();
