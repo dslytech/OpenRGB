@@ -16,22 +16,27 @@ code = r'''
             std::vector<RGBColor>   mode_colors;
         };
         static std::map<std::string, LedState> saved;
-        static const char* names[5] = {"MIND", "RAM", "Videokartya", "SSD", "Alaplap"};
-        static const int   types[5] = {-1, DEVICE_TYPE_DRAM, DEVICE_TYPE_GPU, DEVICE_TYPE_STORAGE, DEVICE_TYPE_MOTHERBOARD};
-        static bool off[5] = {false, false, false, false, false};
+        static const char* names[7] = {"MIND", "RAM", "Videokartya", "SSD", "Alaplap", "Cimezheto LED", "RGB LED"};
+        static const int   types[7] = {-1, DEVICE_TYPE_DRAM, DEVICE_TYPE_GPU, DEVICE_TYPE_STORAGE,
+                                        DEVICE_TYPE_MOTHERBOARD, DEVICE_TYPE_MOTHERBOARD, DEVICE_TYPE_MOTHERBOARD};
+        static bool off[7] = {false, false, false, false, false, false, false};
+        static std::map<std::string, std::vector<RGBColor>> zone_saved;
+        static std::map<std::string, int> board_mode;
         QHBoxLayout* row = new QHBoxLayout();
         std::vector<QPushButton*> buttons;
-        for(int i = 0; i < 5; i++)
+        for(int i = 0; i < 7; i++)
         {
-            QString label = (i == 2) ? QString::fromUtf8("Vide\xc3\xb3k\xc3\xa1rtya") : QString(names[i]);
+            QString label = QString(names[i]);
+            if(i == 2) label = QString::fromUtf8("Vide\xc3\xb3k\xc3\xa1rtya");
+            if(i == 5) label = QString::fromUtf8("C\xc3\xadmezhet\xc5\x91 LED");
             QPushButton* button = new QPushButton(label + " KI", ui->MainButtonsFrame);
             button->setProperty("label", label);
             row->addWidget(button);
             buttons.push_back(button);
         }
-        ui->gridLayout_5->addLayout(row, 1, 0, 1, 6);
+        ui->gridLayout_5->addLayout(row, 1, 0, 1, 7);
 
-        for(int group = 0; group < 5; group++)
+        for(int group = 0; group < 7; group++)
         {
         connect(buttons[group], &QPushButton::clicked, this, [group, buttons]()
         {
@@ -41,6 +46,73 @@ code = r'''
                 if(dev->GetModeCount() == 0) continue;
                 if(types[group] >= 0 && (int)dev->GetDeviceType() != types[group]) continue;
                 std::string key = dev->GetName() + "|" + dev->GetLocation();
+
+                /* alaplap: zonankent (alaplap / cimezheto fejlec / RGB fejlec) */
+                if(dev->GetDeviceType() == DEVICE_TYPE_MOTHERBOARD && dev->GetZoneCount() > 0)
+                {
+                    int fixed = -1;
+                    for(const char* wanted : {"Static", "Direct"})
+                        for(unsigned int m = 0; m < dev->GetModeCount() && fixed < 0; m++)
+                            if(dev->GetModeName(m) == wanted) fixed = (int)m;
+                    if(fixed >= 0)
+                    {
+                        auto category = [dev](unsigned int z)
+                        {
+                            std::string n = dev->GetZoneName(z);
+                            if(n.find("Addressable") != std::string::npos) return 5;
+                            if(n.find("RGB LED") != std::string::npos) return 6;
+                            return 4;
+                        };
+                        int active = dev->GetActiveMode();
+                        if(active != fixed)
+                        {
+                            board_mode[key] = active;
+                            bool per_led = (dev->GetModeColorMode(active) == MODE_COLORS_PER_LED);
+                            dev->SetActiveMode(fixed);
+                            if(!per_led)
+                                for(unsigned int z = 0; z < dev->GetZoneCount(); z++)
+                                    dev->SetAllZoneColors((int)z, off[category(z)] ? 0 : ToRGBColor(255, 255, 255));
+                        }
+                        for(unsigned int z = 0; z < dev->GetZoneCount(); z++)
+                        {
+                            int cat = category(z);
+                            if(group != 0 && cat != group) continue;
+                            RGBColor* ptr = dev->GetZoneColorsPointer(z);
+                            unsigned int count = dev->GetZoneLEDsCount(z);
+                            if(!ptr || count == 0) continue;
+                            std::string zkey = key + "#" + std::to_string(z);
+                            bool dark = true;
+                            for(unsigned int i = 0; i < count; i++) dark = dark && (ptr[i] == 0);
+                            if(turn_off)
+                            {
+                                if(!dark) zone_saved[zkey].assign(ptr, ptr + count);
+                                dev->SetAllZoneColors((int)z, 0);
+                            }
+                            else
+                            {
+                                auto found = zone_saved.find(zkey);
+                                if(found != zone_saved.end())
+                                    for(unsigned int i = 0; i < count && i < found->second.size(); i++)
+                                        ptr[i] = found->second[i];
+                                else
+                                    dev->SetAllZoneColors((int)z, ToRGBColor(255, 255, 255));
+                            }
+                        }
+                        /* ha minden alaplapi resz vilagit, a regi effekt visszaall */
+                        bool others_off = false;
+                        for(int c = 4; c <= 6; c++)
+                            if(c != group && group != 0) others_off = others_off || off[c];
+                        if(!turn_off && !others_off && board_mode.count(key))
+                        {
+                            int old_mode = board_mode[key];
+                            if(dev->GetModeColorMode(old_mode) != MODE_COLORS_PER_LED && dev->GetModeName(old_mode) != "Off")
+                                dev->SetActiveMode(old_mode);
+                        }
+                        dev->UpdateMode();
+                        dev->UpdateLEDs();
+                        continue;
+                    }
+                }
 
                 if(turn_off)
                 {
@@ -124,7 +196,7 @@ code = r'''
                 }
             }
             off[group] = turn_off;
-            for(int i = 0; i < 5; i++)
+            for(int i = 0; i < 7; i++)
             {
                 if(group == 0) off[i] = turn_off;
                 buttons[i]->setText(buttons[i]->property("label").toString() + (off[i] ? " BE" : " KI"));
