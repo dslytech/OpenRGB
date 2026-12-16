@@ -16,27 +16,29 @@ code = r'''
             std::vector<RGBColor>   mode_colors;
         };
         static std::map<std::string, LedState> saved;
-        static const char* names[7] = {"MIND", "RAM", "Videokartya", "SSD", "Alaplap", "Cimezheto LED", "RGB LED"};
-        static const int   types[7] = {-1, DEVICE_TYPE_DRAM, DEVICE_TYPE_GPU, DEVICE_TYPE_STORAGE,
-                                        DEVICE_TYPE_MOTHERBOARD, DEVICE_TYPE_MOTHERBOARD, DEVICE_TYPE_MOTHERBOARD};
-        static bool off[7] = {false, false, false, false, false, false, false};
+        static const char* names[9] = {"MIND", "RAM", "Videokartya", "SSD", "Alaplap", "Cimezheto 1", "Cimezheto 2", "RGB 1", "RGB 2"};
+        static const int   types[9] = {-1, DEVICE_TYPE_DRAM, DEVICE_TYPE_GPU, DEVICE_TYPE_STORAGE,
+                                        DEVICE_TYPE_MOTHERBOARD, DEVICE_TYPE_MOTHERBOARD, DEVICE_TYPE_MOTHERBOARD,
+                                        DEVICE_TYPE_MOTHERBOARD, DEVICE_TYPE_MOTHERBOARD};
+        static bool off[9] = {};
         static std::map<std::string, std::vector<RGBColor>> zone_saved;
         static std::map<std::string, int> board_mode;
-        QHBoxLayout* row = new QHBoxLayout();
+        QGridLayout* row = new QGridLayout();
         std::vector<QPushButton*> buttons;
-        for(int i = 0; i < 7; i++)
+        for(int i = 0; i < 9; i++)
         {
             QString label = QString(names[i]);
             if(i == 2) label = QString::fromUtf8("Vide\xc3\xb3k\xc3\xa1rtya");
-            if(i == 5) label = QString::fromUtf8("C\xc3\xadmezhet\xc5\x91 LED");
+            if(i == 5) label = QString::fromUtf8("C\xc3\xadmezhet\xc5\x91 1");
+            if(i == 6) label = QString::fromUtf8("C\xc3\xadmezhet\xc5\x91 2");
             QPushButton* button = new QPushButton(label + " KI", ui->MainButtonsFrame);
             button->setProperty("label", label);
-            row->addWidget(button);
+            row->addWidget(button, i / 5, i % 5);
             buttons.push_back(button);
         }
         ui->gridLayout_5->addLayout(row, 1, 0, 1, 7);
 
-        for(int group = 0; group < 7; group++)
+        for(int group = 0; group < 9; group++)
         {
         connect(buttons[group], &QPushButton::clicked, this, [group, buttons]()
         {
@@ -59,8 +61,10 @@ code = r'''
                         auto category = [dev](unsigned int z)
                         {
                             std::string n = dev->GetZoneName(z);
-                            if(n.find("Addressable") != std::string::npos) return 5;
-                            if(n.find("RGB LED") != std::string::npos) return 6;
+                            if(n.find("Addressable Header 1") != std::string::npos) return 5;
+                            if(n.find("Addressable Header 2") != std::string::npos) return 6;
+                            if(n.find("RGB LED 1") != std::string::npos) return 7;
+                            if(n.find("RGB LED 2") != std::string::npos) return 8;
                             return 4;
                         };
                         int active = dev->GetActiveMode();
@@ -100,7 +104,7 @@ code = r'''
                         }
                         /* ha minden alaplapi resz vilagit, a regi effekt visszaall */
                         bool others_off = false;
-                        for(int c = 4; c <= 6; c++)
+                        for(int c = 4; c <= 8; c++)
                             if(c != group && group != 0) others_off = others_off || off[c];
                         if(!turn_off && !others_off && board_mode.count(key))
                         {
@@ -196,7 +200,7 @@ code = r'''
                 }
             }
             off[group] = turn_off;
-            for(int i = 0; i < 7; i++)
+            for(int i = 0; i < 9; i++)
             {
                 if(group == 0) off[i] = turn_off;
                 buttons[i]->setText(buttons[i]->property("label").toString() + (off[i] ? " BE" : " KI"));
@@ -206,6 +210,6 @@ code = r'''
     }
 '''.replace('\n', nl)
 s = s.replace(anchor, anchor + code)
-s = '#include <map>' + nl + '#include <QPushButton>' + nl + '#include <QHBoxLayout>' + nl + s
+s = '#include <map>' + nl + '#include <QPushButton>' + nl + '#include <QGridLayout>' + nl + s
 io.open(p, 'w', encoding='utf-8', newline='').write(s)
 print('patch ok')
