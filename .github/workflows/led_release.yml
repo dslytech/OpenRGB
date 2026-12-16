@@ -1,0 +1,39 @@
+name: LED release
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/led_release.yml'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: OpenRGB-LED-Windows-64
+          run-id: 49831778421
+          github-token: ${{ github.token }}
+          path: 'pkg/OpenRGB Windows 64-bit'
+      - name: Zip
+        run: |
+          cp LICENSE "pkg/OpenRGB Windows 64-bit/LICENSE.txt"
+          cd pkg
+          zip -r ../OpenRGB-Windows-64-bit-LED.zip "OpenRGB Windows 64-bit"
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Nem hivatalos OpenRGB változat: minden eszköz oldalán csúszó LED kapcsoló (zöld = világít), alaplapnál portonként is.
+
+          Használat: csomagold ki a zipet, zárd be a régi OpenRGB-t, és indítsd az OpenRGB.exe-t rendszergazdaként.
+
+          Eredeti program: https://gitlab.com/CalcProgrammer1/OpenRGB (GPL-2.0). A módosítás forrása: led_patch.py ebben a tárhelyben.
+          NOTES
+          gh release create led-v1 OpenRGB-Windows-64-bit-LED.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OpenRGB LED kapcsolós (Windows 64-bit)" --notes-file notes.md --latest
