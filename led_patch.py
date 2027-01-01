@@ -298,7 +298,27 @@ def patch(path, code, includes):
     s = ''.join('#include ' + i + nl for i in includes) + s
     io.open(path, 'w', encoding='utf-8', newline='').write(s)
 
+# 2) jobb klikk az eszkozlistan: eltavolitas a listabol
+MENU = r'''
+    /* jobb klikk az eszkoz fuleken: eltavolitas a listabol */
+    ui->DevicesTabBar->tabBar()->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(ui->DevicesTabBar->tabBar(), &QWidget::customContextMenuRequested, this, [this](const QPoint& pos)
+    {
+        QTabBar* bar = ui->DevicesTabBar->tabBar();
+        int idx = bar->tabAt(pos);
+        if(idx < 0) return;
+        OpenRGBDevicePage* page = dynamic_cast<OpenRGBDevicePage*>(ui->DevicesTabBar->widget(idx));
+        if(page == nullptr) return;
+        RGBController* dev = page->GetController();
+        QMenu menu(this);
+        QAction* remove = menu.addAction(QString::fromUtf8("Elt\xc3\xa1vol\xc3\xadt\xc3\xa1s a list\xc3\xa1" "b\xc3\xb3l"));
+        if(menu.exec(bar->mapToGlobal(pos)) == remove)
+            QTimer::singleShot(0, this, [dev]() { DetectionManager::get()->UnregisterRGBController(dev); });
+    });
+'''
+
 io.open('qt/LedSwitch.h', 'w', encoding='utf-8', newline='\n').write(HEADER)
 inc = ['<QGridLayout>', '<QPushButton>', '<QTimer>', '<vector>', '"../LedSwitch.h"']
 patch('qt/OpenRGBDevicePage/OpenRGBDevicePage.cpp', PAGE, inc)
+patch('qt/OpenRGBDialog/OpenRGBDialog.cpp', MENU, ['<QMenu>', '<QTimer>', '"DetectionManager.h"', '"OpenRGBDevicePage.h"'])
 print('patch ok')
