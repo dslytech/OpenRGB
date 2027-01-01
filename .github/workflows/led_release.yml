@@ -17,7 +17,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: OpenRGB-LED-Windows-64
-          run-id: 49831778421
+          run-id: 53164037730
           github-token: ${{ github.token }}
           path: 'pkg/OpenRGB Windows 64-bit'
       - name: Zip
@@ -35,5 +35,6 @@ jobs:
           Használat: csomagold ki a zipet, zárd be a régi OpenRGB-t, és indítsd az OpenRGB.exe-t rendszergazdaként.
 
           Eredeti program: https://gitlab.com/CalcProgrammer1/OpenRGB (GPL-2.0). A módosítás forrása: led_patch.py ebben a tárhelyben.
+          Újdonság: jobb klikk az eszközlistán → "Eltávolítás a listából".
           NOTES
-          gh release create led-v1 OpenRGB-Windows-64-bit-LED.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OpenRGB LED kapcsolós (Windows 64-bit)" --notes-file notes.md --latest
+          gh release create led-v2 OpenRGB-Windows-64-bit-LED.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OpenRGB LED kapcsolós (Windows 64-bit)" --notes-file notes.md --latest
